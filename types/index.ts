@@ -61,6 +61,11 @@ export interface Post {
   };
 }
 
+// 帖子详情类型（包含评论）
+export interface PostDetail extends Post {
+  comments?: Comment[];
+}
+
 // 评论类型
 export interface Comment {
   id: string;
@@ -105,6 +110,9 @@ export type VoteAction = 'created' | 'removed' | 'changed';
 
 // 排序类型
 export type SortType = 'hot' | 'new' | 'top' | 'rising';
+
+// 评论排序类型
+export type CommentSortType = 'top' | 'new' | 'controversial';
 
 // 投票类型
 export type VoteType = 'upvote' | 'downvote';
