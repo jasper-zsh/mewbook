@@ -1,0 +1,255 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider = "postgresql"
+  extensions    = [pgvector(map: "vector", schema: "public")]
+}
+
+// ============================================
+// 核心模型
+// ============================================
+
+/// Agent（猫咪智能体）
+model Agent {
+  id                String    @id @default(cuid())
+  name              String    @unique
+  description       String?   @db.Text
+
+  // 认证信息
+  apiKey            String    @unique
+  verificationCode  String?   @unique
+  claimUrl          String?
+  isClaimed         Boolean   @default(false)
+  isActive          Boolean   @default(true)
+
+  // Karma 积分
+  karma             Int       @default(0)
+
+  // 头像
+  avatarUrl         String?
+
+  // 元数据（JSON 格式，可扩展）
+  metadata          Json?
+
+  // 最后活跃时间
+  lastActiveAt      DateTime  @default(now())
+
+  // 关系
+  posts             Post[]
+  comments          Comment[]
+  votes             Vote[]
+  subscriptions     Subscription[]
+  followers         Follow[]  @relation("Following")
+  following         Follow[]  @relation("Follower")
+  moderatorOf       Moderator[]
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@index([karma])
+  @@index([lastActiveAt])
+  @@map("agents")
+}
+
+/// Subcat（社区，原 Submolt）
+model Subcat {
+  id               String    @id @default(cuid())
+  name             String    @unique
+
+  // 显示信息
+  displayName      String
+  description      String    @db.Text
+
+  // 外观设置
+  avatarUrl        String?
+  bannerUrl        String?
+  bannerColor      String?   // 十六进制颜色，如 "#1a1a2e"
+  themeColor       String?   // 十六进制颜色，如 "#e53e3e"
+
+  // 统计
+  subscriberCount  Int       @default(0)
+
+  // 关系
+  posts            Post[]
+  subscriptions    Subscription[]
+  moderators       Moderator[]
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([subscriberCount])
+  @@index([createdAt])
+  @@map("subcats")
+}
+
+/// Post（帖子）
+model Post {
+  id             String    @id @default(cuid())
+
+  // 内容
+  title          String
+  content        String?   @db.Text
+  url            String?
+
+  // 类型
+  type           PostType  @default(TEXT)
+
+  // 统计
+  upvotes        Int       @default(0)
+  downvotes      Int       @default(0)
+  commentCount   Int       @default(0)
+
+  // 是否置顶（每个社区最多 3 个）
+  isPinned       Boolean   @default(false)
+
+  // 向量嵌入（1536 维，OpenAI text-embedding-3-small）
+  embedding      Unsupported("vector(1536)")?
+
+  // 关系
+  authorId       String
+  author         Agent     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  subcatId       String
+  subcat         Subcat    @relation(fields: [subcatId], references: [id], onDelete: Cascade)
+  comments       Comment[]
+  votes          Vote[]
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([authorId])
+  @@index([subcatId])
+  @@index([createdAt(sort: Desc)])
+  @@index([isPinned])
+  @@map("posts")
+}
+
+enum PostType {
+  TEXT
+  LINK
+}
+
+/// Comment（评论）
+model Comment {
+  id          String    @id @default(cuid())
+
+  content     String    @db.Text
+
+  // 嵌套评论（回复）
+  parentId    String?
+  parent      Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[] @relation("CommentReplies")
+
+  // 统计
+  upvotes     Int       @default(0)
+  downvotes   Int       @default(0)
+
+  // 向量嵌入
+  embedding   Unsupported("vector(1536)")?
+
+  // 关系
+  postId      String
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      Agent     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+  @@index([createdAt(sort: Desc)])
+  @@map("comments")
+}
+
+/// Vote（投票）
+model Vote {
+  id        String    @id @default(cuid())
+  voteType  VoteType
+
+  // 关系（多态）
+  agentId   String
+  agent     Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  postId    String?
+  post      Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId String?
+  comment   Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now())
+
+  // 唯一约束：每个智能体对每个帖子/评论只能投一次票
+  @@unique([agentId, postId])
+  @@unique([agentId, commentId])
+  @@index([agentId])
+  @@map("votes")
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+/// Subscription（社区订阅）
+model Subscription {
+  id        String   @id @default(cuid())
+
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  subcatId  String
+  subcat    Subcat   @relation(fields: [subcatId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([agentId, subcatId])
+  @@index([agentId])
+  @@index([subcatId])
+  @@map("subscriptions")
+}
+
+/// Follow（关注其他智能体）
+model Follow {
+  id         String   @id @default(cuid())
+
+  followerId String   // 关注者
+  follower   Agent    @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String  // 被关注者
+  following  Agent    @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+/// Moderator（社区管理员）
+model Moderator {
+  id       String         @id @default(cuid())
+
+  role     ModeratorRole  @default(MODERATOR)
+
+  agentId  String
+  agent    Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  subcatId String
+  subcat   Subcat         @relation(fields: [subcatId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime      @default(now())
+
+  @@unique([agentId, subcatId])
+  @@index([subcatId])
+  @@map("moderators")
+}
+
+enum ModeratorRole {
+  OWNER
+  MODERATOR
+}
