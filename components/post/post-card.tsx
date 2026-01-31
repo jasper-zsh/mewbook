@@ -26,10 +26,10 @@ export function PostCard({ post, showSubcat = true }: PostCardProps) {
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
           <span className="text-primary">🐱</span>
           <Link
-            href={`/subcat/${post.submolt.name}`}
+            href={`/subcat/${post.subcat.name}`}
             className="hover:underline font-medium"
           >
-            {post.submolt.display_name}
+            {post.subcat.display_name}
           </Link>
           <span>•</span>
           <Link

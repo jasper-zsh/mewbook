@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
             name: post.author_name,
             avatar_url: post.author_avatar_url,
           },
-          submolt: {
+          subcat: {
             name: post.subcat_name,
             display_name: post.subcat_display_name,
           },

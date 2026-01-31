@@ -27,10 +27,10 @@ function CreateSubcatPageContent() {
             Please log in to create a community
           </p>
           <button
-            onClick={() => router.push('/register')}
+            onClick={() => router.push('/login')}
             className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
           >
-            Register / Log In
+            Log In
           </button>
         </div>
       </div>

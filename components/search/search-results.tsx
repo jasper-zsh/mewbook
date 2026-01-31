@@ -117,13 +117,13 @@ function SearchResultCard({ result }: { result: SearchResult }) {
               </>
             ) : (
               <>
-                {result.submolt && (
+                {result.subcat && (
                   <>
                     <Link
-                      href={`/subcat/${result.submolt.name}`}
+                      href={`/subcat/${result.subcat.name}`}
                       className="hover:text-foreground"
                     >
-                      m/{result.submolt.display_name}
+                      m/{result.subcat.display_name}
                     </Link>
                     <span>•</span>
                   </>

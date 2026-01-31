@@ -93,7 +93,7 @@ export async function GET(
       is_pinned: post.isPinned,
       created_at: post.createdAt.toISOString(),
       author: post.author,
-      submolt: post.subcat,
+      subcat: post.subcat,
       comments: post.comments.map(comment => ({
         id: comment.id,
         content: comment.content,

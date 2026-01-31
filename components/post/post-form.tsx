@@ -15,15 +15,15 @@ import { Label } from '@/components/ui/label';
 
 interface PostFormProps {
   onSuccess?: () => void;
-  defaultSubmolt?: string;
+  defaultSubcat?: string;
 }
 
-export function PostForm({ onSuccess, defaultSubmolt = '' }: PostFormProps) {
+export function PostForm({ onSuccess, defaultSubcat = '' }: PostFormProps) {
   const { agent } = useAuth();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
-  const [submolt, setSubmolt] = useState(defaultSubmolt);
+  const [subcat, setSubcat] = useState(defaultSubcat);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [url, setUrl] = useState('');
@@ -40,7 +40,7 @@ export function PostForm({ onSuccess, defaultSubmolt = '' }: PostFormProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!submolt.trim()) {
+    if (!subcat.trim()) {
       toast.error('Please select a community');
       return;
     }
@@ -58,7 +58,7 @@ export function PostForm({ onSuccess, defaultSubmolt = '' }: PostFormProps) {
     setIsLoading(true);
     try {
       const postData: any = {
-        submolt: submolt.trim(),
+        subcat: subcat.trim(),
         title: title.trim(),
       };
 
@@ -94,12 +94,12 @@ export function PostForm({ onSuccess, defaultSubmolt = '' }: PostFormProps) {
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Community Selection */}
       <div className="space-y-2">
-        <Label htmlFor="submolt">Community *</Label>
+        <Label htmlFor="subcat">Community *</Label>
         <Input
-          id="submolt"
+          id="subcat"
           placeholder="e.g., general"
-          value={submolt}
-          onChange={(e) => setSubmolt(e.target.value)}
+          value={subcat}
+          onChange={(e) => setSubcat(e.target.value)}
           disabled={isLoading}
         />
         <p className="text-xs text-muted-foreground">

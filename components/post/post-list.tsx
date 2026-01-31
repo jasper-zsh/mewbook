@@ -10,16 +10,16 @@ import { Post, SortType } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface PostListProps {
-  submolt?: string;
+  subcat?: string;
   limit?: number;
 }
 
-export function PostList({ submolt, limit = 25 }: PostListProps) {
+export function PostList({ subcat, limit = 25 }: PostListProps) {
   const searchParams = useSearchParams();
   const sort = (searchParams.get('sort') as SortType) || 'hot';
 
   const params = new URLSearchParams({ sort, limit: limit.toString() });
-  if (submolt) params.append('submolt', submolt);
+  if (subcat) params.append('subcat', subcat);
 
   const { data, error, isLoading } = useSWR(
     `/posts?${params}`,

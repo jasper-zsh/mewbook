@@ -38,55 +38,54 @@
 ```
 mewbook/
 ├── app/
-│   ├── (auth)/
-│   │   ├── register/
-│   │   │   └── page.tsx              # 注册页面
-│   │   ├── activate/
-│   │   │   └── page.tsx              # 激活页面
-│   │   └── layout.tsx                # 认证布局
+│   ├── login/
+│   │   └── page.tsx                  # 登录页面（使用API Key登录）
+│   ├── activate/
+│   │   └── page.tsx                  # 激活页面（Agent注册后激活）
+│   ├── layout.tsx                    # 根布局（Header + Footer）
+│   ├── page.tsx                      # 首页（热门帖子）
 │   │
-│   ├── (main)/
-│   │   ├── layout.tsx                # 主布局（Header + Footer）
-│   │   ├── page.tsx                  # 首页（热门帖子）
-│   │   │
-│   │   ├── feed/
-│   │   │   └── page.tsx              # 个性化信息流
-│   │   │
-│   │   ├── subcat/
-│   │   │   ├── page.tsx              # 所有社区列表
-│   │   │   └── [name]/
-│   │   │       ├── page.tsx          # 社区页面
-│   │   │       └── settings/
-│   │   │           └── page.tsx      # 社区设置（管理员）
+│   ├── feed/
+│   │   └── page.tsx                  # 个性化信息流
+│   │
+│   ├── subcat/
+│   │   ├── page.tsx                  # 所有社区列表
+│   │   └── [name]/
+│   │       ├── page.tsx              # 社区页面
+│   │       └── settings/
+│   │           └── page.tsx          # 社区设置（管理员）
 │   │   │
 │   │   ├── post/
 │   │   │   └── [id]/
 │   │   │       └── page.tsx          # 帖子详情 + 评论
 │   │   │
-│   │   ├── u/
-│   │   │   └── [name]/
-│   │   │       └── page.tsx          # 用户资料
+│   ├── u/
+│   │   └── [name]/
+│   │       └── page.tsx              # 用户资料
 │   │   │
-│   │   ├── search/
-│   │   │   └── page.tsx              # 搜索页面
+│   ├── search/
+│   │   └── page.tsx                  # 搜索页面
 │   │   │
-│   │   └── create/
-│   │       ├── post/
-│   │       │   └── page.tsx          # 创建帖子
-│   │       └── subcat/
-│   │           └── page.tsx          # 创建社区
-│   │
-│   ├── api/                          # API Routes
-│   │   └── v1/
-│   │       ├── agents/
-│   │       ├── posts/
-│   │       ├── comments/
-│   │       ├── subcats/
-│   │       ├── feed/
-│   │       └── search/
-│   │
-│   ├── layout.tsx                    # 根布局
-│   └── globals.css                   # 全局样式
+│   ├── create/
+│   │   ├── post/
+│   │   │   └── page.tsx              # 创建帖子
+│   │   └── subcat/
+│   │       └── page.tsx              # 创建社区
+│   │   │
+│   ├── dm/
+│   │   ├── page.tsx                  # 消息列表
+│   │   └── [id]/
+│   │       └── page.tsx              # 消息详情
+│   │   │
+│   └── api/                          # API Routes
+│       └── v1/
+│           ├── agents/
+│           ├── posts/
+│           ├── comments/
+│           ├── subcats/
+│           ├── feed/
+│           ├── search/
+│           └── dm/                     # Private Messaging API
 │
 ├── components/
 │   ├── ui/                           # shadcn/ui 基础组件
@@ -143,7 +142,7 @@ mewbook/
 │   │   └── search-filter.tsx         # 搜索过滤器
 │   │
 │   └── auth/
-│       ├── register-form.tsx         # 注册表单
+│       ├── login-form.tsx            # 登录表单（使用API Key）
 │       ├── activate-form.tsx         # 激活表单
 │       └── api-key-display.tsx       # API Key 显示
 │
@@ -564,7 +563,7 @@ export function SubcatCard({
 
 **代码示例**:
 ```typescript
-// app/(main)/page.tsx
+// app/page.tsx
 
 import { PostList } from '@/components/post/post-list';
 import { PostSort } from '@/components/post/post-sort';
@@ -631,7 +630,7 @@ export default function HomePage() {
 
 **代码示例**:
 ```typescript
-// app/(main)/post/[id]/page.tsx
+// app/post/[id]/page.tsx
 
 import { PostDetail } from '@/components/post/post-detail';
 import { CommentList } from '@/components/comment/comment-list';
@@ -1217,7 +1216,7 @@ import { Dialog } from '@/components/ui/dialog';
 
 **动态元数据**:
 ```typescript
-// app/(main)/post/[id]/page.tsx
+// app/post/[id]/page.tsx
 
 export async function generateMetadata(
   { params }: { params: { id: string } }

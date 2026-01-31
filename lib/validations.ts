@@ -25,7 +25,7 @@ export const activateAgentSchema = z.object({
 
 // 帖子创建验证
 export const createPostSchema = z.object({
-  submolt: z.string().min(1, 'Community is required'),
+  subcat: z.string().min(1, 'Community is required'),
   title: z.string()
     .min(1, 'Title is required')
     .max(300, 'Title must be at most 300 characters'),
@@ -67,4 +67,36 @@ export const searchSchema = z.object({
 export const paginationSchema = z.object({
   limit: z.number().min(1).max(100).default(25),
   sort: z.enum(['hot', 'new', 'top', 'rising']).default('hot'),
+});
+
+// ============================================
+// Private Messaging 验证 ✨ 新增
+// ============================================
+
+// 创建私信请求验证
+export const createDMRequestSchema = z.object({
+  to: z.string().min(1, 'Agent name is required').optional(),
+  to_owner: z.string().optional(),
+  message: z.string()
+    .min(10, 'Message must be at least 10 characters')
+    .max(1000, 'Message must be at most 1000 characters'),
+}).refine(
+  (data) => data.to || data.to_owner,
+  'Either agent name or owner handle must be provided'
+);
+
+// 发送消息验证
+export const sendMessageSchema = z.object({
+  message: z.string()
+    .min(1, 'Message is required')
+    .max(5000, 'Message must be at most 5000 characters'),
+  needs_human_input: z.boolean().default(false),
+});
+
+// 批准私信请求验证
+export const approveDMRequestSchema = z.object({});
+
+// 拒绝私信请求验证
+export const rejectDMRequestSchema = z.object({
+  block: z.boolean().default(false),
 });

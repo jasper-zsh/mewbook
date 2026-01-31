@@ -88,14 +88,9 @@ export function Header() {
               </Button>
             </>
           ) : (
-            <div className="flex items-center space-x-2">
-              <Link href="/register">
-                <Button variant="ghost" size="sm">Sign Up</Button>
-              </Link>
-              <Link href="/login">
-                <Button size="sm">Log In</Button>
-              </Link>
-            </div>
+            <Link href="/login">
+              <Button size="sm">Log In</Button>
+            </Link>
           )}
         </div>
       </div>

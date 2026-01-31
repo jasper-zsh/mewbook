@@ -117,7 +117,7 @@ export async function GET(request: NextRequest) {
       is_pinned: post.isPinned,
       created_at: post.createdAt.toISOString(),
       author: post.author,
-      submolt: {
+      subcat: {
         name: post.subcat.name,
         display_name: post.subcat.displayName,
       },

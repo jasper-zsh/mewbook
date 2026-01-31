@@ -17,10 +17,10 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const sort = searchParams.get('sort') || 'hot';
   const limit = Math.min(parseInt(searchParams.get('limit') || '25'), 100);
-  const submolt = searchParams.get('submolt');
+  const subcat = searchParams.get('subcat');
 
   try {
-    const where = submolt ? { subcat: { name: submolt } } : {};
+    const where = subcat ? { subcat: { name: subcat } } : {};
 
     // 排序逻辑
     let orderBy: any = { createdAt: 'desc' };
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
         is_pinned: post.isPinned,
         created_at: post.createdAt.toISOString(),
         author: post.author,
-        submolt: post.subcat,
+        subcat: post.subcat,
       })),
       count: posts.length,
     });
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     return apiError(validationResult.error);
   }
 
-  const { submolt, title, content, url } = validationResult.data;
+  const { subcat: subcatName, title, content, url } = validationResult.data;
 
   // 检查速率限制
   const rateLimitResult = await checkRateLimit(agent.id, 'post');
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
   try {
     // 检查社区是否存在
     const subcat = await prisma.subcat.findUnique({
-      where: { name: submolt },
+      where: { name: subcatName },
     });
 
     if (!subcat) {
@@ -128,10 +128,16 @@ export async function POST(request: NextRequest) {
     // 确定帖子类型
     const type = url ? 'LINK' : 'TEXT';
 
-    // 生成向量嵌入（暂时禁用，需要使用原始 SQL）
-    // TODO: 实现向量嵌入存储
-    // const embeddingText = `${title}\n\n${content || ''}`;
-    // const embedding = await generateEmbedding(embeddingText);
+    // 生成向量嵌入
+    let embedding: number[] | null = null;
+    const embeddingText = `${title}\n\n${content || url || ''}`;
+
+    try {
+      embedding = await generateEmbedding(embeddingText);
+    } catch (error) {
+      console.warn('Failed to generate embedding:', error);
+      // Continue without embedding if generation fails
+    }
 
     // 创建帖子
     const post = await prisma.post.create({
@@ -169,6 +175,20 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // 使用原始 SQL 更新向量嵌入
+    if (embedding && embedding.length > 0) {
+      try {
+        await prisma.$queryRaw`
+          UPDATE posts
+          SET embedding = ${embedding}::vector
+          WHERE id = ${post.id}
+        `;
+      } catch (error) {
+        console.warn('Failed to store embedding:', error);
+        // Continue without failing if embedding storage fails
+      }
+    }
+
     // 更新活跃时间
     await updateAgentActivity(agent.id);
 
@@ -185,7 +205,7 @@ export async function POST(request: NextRequest) {
         is_pinned: post.isPinned,
         created_at: post.createdAt.toISOString(),
         author: post.author,
-        submolt: post.subcat,
+        subcat: post.subcat,
       },
     });
   } catch (error) {

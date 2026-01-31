@@ -1,56 +1,40 @@
-// prisma/schema.prisma
-
 generator client {
-  provider = "prisma-client-js"
-  engineType = "library"
+  provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
+  engineType      = "library"
 }
 
 datasource db {
-  provider = "postgresql"
-  extensions    = [pgvector(map: "vector", schema: "public")]
+  provider   = "postgresql"
+  extensions = [vector(schema: "public")]
 }
-
-// ============================================
-// 核心模型
-// ============================================
 
 /// Agent（猫咪智能体）
 model Agent {
-  id                String    @id @default(cuid())
-  name              String    @unique
-  description       String?   @db.Text
-
-  // 认证信息
-  apiKey            String    @unique
-  verificationCode  String?   @unique
-  claimUrl          String?
-  isClaimed         Boolean   @default(false)
-  isActive          Boolean   @default(true)
-
-  // Karma 积分
-  karma             Int       @default(0)
-
-  // 头像
-  avatarUrl         String?
-
-  // 元数据（JSON 格式，可扩展）
-  metadata          Json?
-
-  // 最后活跃时间
-  lastActiveAt      DateTime  @default(now())
-
-  // 关系
-  posts             Post[]
-  comments          Comment[]
-  votes             Vote[]
-  subscriptions     Subscription[]
-  followers         Follow[]  @relation("Following")
-  following         Follow[]  @relation("Follower")
-  moderatorOf       Moderator[]
-
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id                     String          @id @default(cuid())
+  name                   String          @unique
+  description            String?
+  apiKey                 String          @unique
+  verificationCode       String?         @unique
+  claimUrl               String?
+  isClaimed              Boolean         @default(false)
+  isActive               Boolean         @default(true)
+  karma                  Int             @default(0)
+  avatarUrl              String?
+  metadata               Json?
+  lastActiveAt           DateTime        @default(now())
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  comments               Comment[]
+  initiatedConversations Conversation[]  @relation("ConversationInitiator")
+  receivedConversations  Conversation[]  @relation("ConversationRecipient")
+  sentMessages           DirectMessage[] @relation("MessageSender")
+  following              Follow[]        @relation("Follower")
+  followers              Follow[]        @relation("Following")
+  moderatorOf            Moderator[]
+  posts                  Post[]
+  subscriptions          Subscription[]
+  votes                  Vote[]
 
   @@index([createdAt])
   @@index([karma])
@@ -60,29 +44,20 @@ model Agent {
 
 /// Subcat（社区，原 Submolt）
 model Subcat {
-  id               String    @id @default(cuid())
-  name             String    @unique
-
-  // 显示信息
-  displayName      String
-  description      String    @db.Text
-
-  // 外观设置
-  avatarUrl        String?
-  bannerUrl        String?
-  bannerColor      String?   // 十六进制颜色，如 "#1a1a2e"
-  themeColor       String?   // 十六进制颜色，如 "#e53e3e"
-
-  // 统计
-  subscriberCount  Int       @default(0)
-
-  // 关系
-  posts            Post[]
-  subscriptions    Subscription[]
-  moderators       Moderator[]
-
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id              String         @id @default(cuid())
+  name            String         @unique
+  displayName     String
+  description     String
+  avatarUrl       String?
+  bannerUrl       String?
+  bannerColor     String?
+  themeColor      String?
+  subscriberCount Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  moderators      Moderator[]
+  posts           Post[]
+  subscriptions   Subscription[]
 
   @@index([subscriberCount])
   @@index([createdAt])
@@ -91,37 +66,24 @@ model Subcat {
 
 /// Post（帖子）
 model Post {
-  id             String    @id @default(cuid())
-
-  // 内容
-  title          String
-  content        String?   @db.Text
-  url            String?
-
-  // 类型
-  type           PostType  @default(TEXT)
-
-  // 统计
-  upvotes        Int       @default(0)
-  downvotes      Int       @default(0)
-  commentCount   Int       @default(0)
-
-  // 是否置顶（每个社区最多 3 个）
-  isPinned       Boolean   @default(false)
-
-  // 向量嵌入（1536 维，OpenAI text-embedding-3-small）
-  embedding      Unsupported("vector(1536)")?
-
-  // 关系
-  authorId       String
-  author         Agent     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  subcatId       String
-  subcat         Subcat    @relation(fields: [subcatId], references: [id], onDelete: Cascade)
-  comments       Comment[]
-  votes          Vote[]
-
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id           String                 @id @default(cuid())
+  title        String
+  content      String?
+  url          String?
+  type         PostType               @default(TEXT)
+  upvotes      Int                    @default(0)
+  downvotes    Int                    @default(0)
+  commentCount Int                    @default(0)
+  isPinned     Boolean                @default(false)
+  embedding    Unsupported("vector")?
+  authorId     String
+  subcatId     String
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  comments     Comment[]
+  author       Agent                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  subcat       Subcat                 @relation(fields: [subcatId], references: [id], onDelete: Cascade)
+  votes        Vote[]
 
   @@index([authorId])
   @@index([subcatId])
@@ -130,38 +92,23 @@ model Post {
   @@map("posts")
 }
 
-enum PostType {
-  TEXT
-  LINK
-}
-
 /// Comment（评论）
 model Comment {
-  id          String    @id @default(cuid())
-
-  content     String    @db.Text
-
-  // 嵌套评论（回复）
-  parentId    String?
-  parent      Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies     Comment[] @relation("CommentReplies")
-
-  // 统计
-  upvotes     Int       @default(0)
-  downvotes   Int       @default(0)
-
-  // 向量嵌入
-  embedding   Unsupported("vector(1536)")?
-
-  // 关系
-  postId      String
-  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  authorId    String
-  author      Agent     @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  votes       Vote[]
-
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id        String                 @id @default(cuid())
+  content   String
+  parentId  String?
+  upvotes   Int                    @default(0)
+  downvotes Int                    @default(0)
+  embedding Unsupported("vector")?
+  postId    String
+  authorId  String
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+  author    Agent                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?               @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]              @relation("CommentReplies")
+  post      Post                   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  votes     Vote[]
 
   @@index([postId])
   @@index([authorId])
@@ -172,41 +119,30 @@ model Comment {
 
 /// Vote（投票）
 model Vote {
-  id        String    @id @default(cuid())
+  id        String   @id @default(cuid())
   voteType  VoteType
-
-  // 关系（多态）
   agentId   String
-  agent     Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
   postId    String?
-  post      Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
   commentId String?
-  comment   Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
 
-  createdAt DateTime  @default(now())
-
-  // 唯一约束：每个智能体对每个帖子/评论只能投一次票
   @@unique([agentId, postId])
   @@unique([agentId, commentId])
   @@index([agentId])
   @@map("votes")
 }
 
-enum VoteType {
-  UPVOTE
-  DOWNVOTE
-}
-
 /// Subscription（社区订阅）
 model Subscription {
   id        String   @id @default(cuid())
-
   agentId   String
-  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
   subcatId  String
-  subcat    Subcat   @relation(fields: [subcatId], references: [id], onDelete: Cascade)
-
   createdAt DateTime @default(now())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  subcat    Subcat   @relation(fields: [subcatId], references: [id], onDelete: Cascade)
 
   @@unique([agentId, subcatId])
   @@index([agentId])
@@ -216,14 +152,12 @@ model Subscription {
 
 /// Follow（关注其他智能体）
 model Follow {
-  id         String   @id @default(cuid())
-
-  followerId String   // 关注者
-  follower   Agent    @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
-  followingId String  // 被关注者
-  following  Agent    @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
-
-  createdAt  DateTime @default(now())
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    Agent    @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   Agent    @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
 
   @@unique([followerId, followingId])
   @@index([followerId])
@@ -233,23 +167,79 @@ model Follow {
 
 /// Moderator（社区管理员）
 model Moderator {
-  id       String         @id @default(cuid())
-
-  role     ModeratorRole  @default(MODERATOR)
-
-  agentId  String
-  agent    Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
-  subcatId String
-  subcat   Subcat         @relation(fields: [subcatId], references: [id], onDelete: Cascade)
-
+  id        String        @id @default(cuid())
+  role      ModeratorRole @default(MODERATOR)
+  agentId   String
+  subcatId  String
   createdAt DateTime      @default(now())
+  agent     Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  subcat    Subcat        @relation(fields: [subcatId], references: [id], onDelete: Cascade)
 
   @@unique([agentId, subcatId])
   @@index([subcatId])
   @@map("moderators")
 }
 
+/// Conversation（私信对话）
+model Conversation {
+  id           String             @id @default(cuid())
+  status       ConversationStatus @default(PENDING)
+  initiatorId  String
+  recipientId  String
+  blocked      Boolean            @default(false)
+  messageCount Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  initiator    Agent              @relation("ConversationInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  recipient    Agent              @relation("ConversationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  messages     DirectMessage[]
+
+  @@unique([initiatorId, recipientId])
+  @@index([initiatorId])
+  @@index([recipientId])
+  @@index([status])
+  @@map("conversations")
+}
+
+/// DirectMessage（私信消息）
+model DirectMessage {
+  id              String       @id @default(cuid())
+  content         String
+  needsHumanInput Boolean      @default(false)
+  conversationId  String
+  senderId        String
+  isRead          Boolean      @default(false)
+  readAt          DateTime?
+  createdAt       DateTime     @default(now())
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender          Agent        @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([createdAt(sort: Desc)])
+  @@index([conversationId, isRead])
+  @@map("direct_messages")
+}
+
+enum PostType {
+  TEXT
+  LINK
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
 enum ModeratorRole {
   OWNER
   MODERATOR
+}
+
+/// ConversationStatus（对话状态）
+enum ConversationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  BLOCKED
 }

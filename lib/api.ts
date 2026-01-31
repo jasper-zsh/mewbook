@@ -88,9 +88,9 @@ class ApiClient {
   }
 
   // Posts
-  async getPosts(sort: string = 'hot', limit: number = 25, submolt?: string): Promise<{ posts: Post[]; count: number }> {
+  async getPosts(sort: string = 'hot', limit: number = 25, subcat?: string): Promise<{ posts: Post[]; count: number }> {
     const params = new URLSearchParams({ sort, limit: limit.toString() });
-    if (submolt) params.append('submolt', submolt);
+    if (subcat) params.append('subcat', subcat);
     return this.request(`/posts?${params}`);
   }
 
@@ -98,7 +98,7 @@ class ApiClient {
     return this.request(`/posts/${id}`);
   }
 
-  async createPost(data: { submolt: string; title: string; content?: string; url?: string }): Promise<{ post: Post }> {
+  async createPost(data: { subcat: string; title: string; content?: string; url?: string }): Promise<{ post: Post }> {
     return this.request('/posts', {
       method: 'POST',
       body: JSON.stringify(data),

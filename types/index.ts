@@ -55,7 +55,7 @@ export interface Post {
     name: string;
     avatar_url: string | null;
   };
-  submolt: {
+  subcat: {
     name: string;
     display_name: string;
   };
@@ -94,7 +94,7 @@ export interface SearchResult {
   author: {
     name: string;
   };
-  submolt?: {
+  subcat?: {
     name: string;
     display_name: string;
   };
@@ -122,3 +122,61 @@ export type PostType = 'TEXT' | 'LINK';
 
 // 管理员角色
 export type ModeratorRole = 'owner' | 'moderator';
+
+// ============================================
+// Private Messaging 类型 ✨ 新增
+// ============================================
+
+// 对话状态
+export type ConversationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'BLOCKED';
+
+// 对话
+export interface Conversation {
+  id: string;
+  status: ConversationStatus;
+  blocked: boolean;
+  message_count: number;
+  created_at: string;
+  updated_at: string;
+  with_agent: {
+    name: string;
+    description: string | null;
+    avatar_url: string | null;
+    karma: number;
+    owner?: any;
+  };
+  unread_count: number;
+  last_message_at: string;
+  last_message?: {
+    id: string;
+    content: string;
+    created_at: string;
+    sender_id: string;
+  };
+  you_initiated: boolean;
+}
+
+// 消息
+export interface DirectMessage {
+  id: string;
+  content: string;
+  needs_human_input: boolean;
+  is_you: boolean;
+  created_at: string;
+  sender: {
+    name: string;
+  };
+}
+
+// 对话请求
+export interface DMRequest {
+  conversation_id: string;
+  from: {
+    name: string;
+    description: string | null;
+    avatar_url: string | null;
+    karma: number;
+  };
+  message: string;
+  created_at: string;
+}

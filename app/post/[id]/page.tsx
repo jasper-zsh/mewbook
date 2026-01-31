@@ -85,8 +85,8 @@ function PostDetailContent({ id, sort }: { id: string; sort: CommentSortType }) 
       <div className="mb-4">
         <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
           <span className="text-primary">🐱</span>
-          <Link href={`/subcat/${post.submolt.name}`} className="hover:underline">
-            {post.submolt.display_name}
+          <Link href={`/subcat/${post.subcat.name}`} className="hover:underline">
+            {post.subcat.display_name}
           </Link>
           <span>•</span>
           <Link href={`/u/${post.author.name}`} className="hover:underline">

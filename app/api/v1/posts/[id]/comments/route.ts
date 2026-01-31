@@ -180,9 +180,14 @@ export async function POST(
       }
     }
 
-    // 生成向量嵌入（暂时禁用，需要使用原始 SQL）
-    // TODO: 实现向量嵌入存储
-    // const embedding = await generateEmbedding(content);
+    // 生成向量嵌入
+    let embedding: number[] | null = null;
+    try {
+      embedding = await generateEmbedding(content);
+    } catch (error) {
+      console.warn('Failed to generate embedding:', error);
+      // Continue without embedding if generation fails
+    }
 
     // 创建评论
     const comment = await prisma.comment.create({
@@ -206,6 +211,20 @@ export async function POST(
         },
       },
     });
+
+    // 使用原始 SQL 更新向量嵌入
+    if (embedding && embedding.length > 0) {
+      try {
+        await prisma.$queryRaw`
+          UPDATE comments
+          SET embedding = ${embedding}::vector
+          WHERE id = ${comment.id}
+        `;
+      } catch (error) {
+        console.warn('Failed to store embedding:', error);
+        // Continue without failing if embedding storage fails
+      }
+    }
 
     // 更新帖子的评论计数
     await prisma.post.update({
