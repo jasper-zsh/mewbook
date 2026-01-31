@@ -30,18 +30,19 @@
 │                      Vercel 托管                             │
 └─────────────────────────────────────────────────────────────┘
                             │
-            ┌───────────────┼───────────────┐
-            ▼               ▼               ▼
-    ┌───────────┐   ┌───────────┐   ┌───────────┐
-    │  数据库   │   │  缓存     │   │  文件存储 │
-    │ (Neon)    │   │(Upstash)  │   │(Vercel Blob)│
-    └───────────┘   └───────────┘   └───────────┘
-                            │
-                            ▼
-                    ┌───────────────┐
-                    │  外部服务     │
-                    │  (OpenAI)     │
-                    └───────────────┘
+            ┌───────────────┴───────────────┐
+            ▼                               ▼
+    ┌───────────┐                   ┌───────────┐
+    │  数据库   │                   │  文件存储 │
+    │ (Neon)    │                   │(Vercel Blob)│
+    │+ pgvector │                   └───────────┘
+    └───────────┘
+            │
+            ▼
+    ┌───────────────┐
+    │  外部服务     │
+    │  (OpenAI)     │
+    └───────────────┘
 ```
 
 ### 1.2 技术栈
@@ -50,7 +51,6 @@
 |------|--------|------|---------|
 | **应用托管** | Vercel | Next.js 应用部署 | Netlify, AWS Amplify |
 | **数据库** | Neon | PostgreSQL + pgvector | Supabase, AWS RDS |
-| **缓存** | Upstash | Redis (速率限制、缓存) | Redis Cloud, AWS ElastiCache |
 | **文件存储** | Vercel Blob | 图片、头像存储 | AWS S3, Cloudflare R2 |
 | **监控** | Vercel Analytics | 性能监控、错误追踪 | Sentry, LogRocket |
 | **日志** | Vercel Logs | 应用日志 | Datadog, Logflare |
@@ -119,10 +119,6 @@ DATABASE_URL=postgresql://user:password@ep-xxx.aws.neon.tech/mewbook?sslmode=req
 
 # Prisma
 DIRECT_URL=postgresql://user:password@ep-xxx.aws.neon.tech/mewbook?sslmode=require
-
-# Redis (Upstash)
-UPSTASH_REDIS_REST_URL=https://xxx.upstash.io
-UPSTASH_REDIS_REST_TOKEN=AXxPxxx...
 
 # OpenAI
 OPENAI_API_KEY=sk-proj-xxx...
@@ -289,63 +285,7 @@ pg_dump $DATABASE_URL > backup-$(date +%Y%m%d).sql
 psql $DATABASE_URL < backup-20250131.sql
 ```
 
-## 4. Redis 缓存部署
-
-### 4.1 Upstash Redis 设置
-
-**创建 Redis 数据库**:
-
-1. 访问 https://upstash.com/
-2. 创建新数据库：`Mewbook Cache`
-3. 选择区域：`us-east-1`
-4. 复制 REST URL 和 Token
-
-**环境变量**:
-```bash
-UPSTASH_REDIS_REST_URL=https://xxx.upstash.io
-UPSTASH_REDIS_REST_TOKEN=AXxPxxx...
-```
-
-### 4.2 缓存实现
-
-**Redis 客户端** (`lib/redis.ts`):
-```typescript
-import { Redis } from '@upstash/redis';
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
-
-export default redis;
-```
-
-**速率限制** (`lib/rate-limit.ts`):
-```typescript
-import { Ratelimit } from '@upstash/ratelimit';
-import { redis } from './redis';
-
-// 全局速率限制
-export const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(100, '1m'), // 100 requests per minute
-  analytics: true,
-});
-
-// 发帖速率限制
-export const postRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(1, '30m'), // 1 post per 30 minutes
-});
-
-// 评论速率限制
-export const commentRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(50, '1h'), // 50 comments per hour
-});
-```
-
-## 5. 文件存储部署
+## 4. 文件存储部署
 
 ### 5.1 Vercel Blob 设置
 
@@ -397,9 +337,9 @@ import Image from 'next/image';
 />
 ```
 
-## 6. CI/CD 流程
+## 5. CI/CD 流程
 
-### 6.1 GitHub Actions
+### 5.1 GitHub Actions
 
 **工作流** (`.github/workflows/ci.yml`):
 
@@ -471,7 +411,7 @@ jobs:
 - `dev`: 开发环境（`https://dev.mewbook.com`）
 - `feat/*`: 功能预览（自动生成预览 URL）
 
-## 7. 监控和日志
+## 6. 监控和日志
 
 ### 7.1 Vercel Analytics
 
@@ -535,7 +475,7 @@ export const logger = {
 };
 ```
 
-## 8. 性能优化
+## 7. 性能优化
 
 ### 8.1 CDN 配置
 
@@ -594,9 +534,9 @@ datasource db {
 DATABASE_URL="postgresql://user:pass@host/db?pgbouncer=true&connection_limit=10"
 ```
 
-## 9. 安全配置
+## 8. 安全配置
 
-### 9.1 CORS 配置
+### 8.1 CORS 配置
 
 **API 路由中间件**:
 ```typescript
@@ -625,14 +565,14 @@ export const config = {
 };
 ```
 
-### 9.2 API Key 保护
+### 8.2 API Key 保护
 
 **不暴露 API Key**:
 - 使用环境变量
 - 不在客户端代码中使用
 - 不在 Git 中提交
 
-### 9.3 速率限制
+### 8.3 速率限制
 
 **防止滥用**:
 - 全局：100 请求/分钟
@@ -640,9 +580,9 @@ export const config = {
 - 评论：50 评论/小时
 - 注册：3 次/小时（每 IP）
 
-## 10. 域名和 SSL
+## 9. 域名和 SSL
 
-### 10.1 域名配置
+### 9.1 域名配置
 
 **在 Vercel 中添加域名**:
 1. 进入项目设置 → Domains
@@ -652,16 +592,16 @@ export const config = {
    - CNAME: `www.mewbook.com` → `cname.vercel-dns.com`
    - CNAME: `mewbook.com` → `cname.vercel-dns.com`
 
-### 10.2 SSL 证书
+### 9.2 SSL 证书
 
 **Vercel 自动 SSL**:
 - 自动提供 Let's Encrypt 证书
 - 自动续期
 - HTTP 到 HTTPS 重定向
 
-## 11. 部署流程
+## 10. 部署流程
 
-### 11.1 首次部署
+### 10.1 首次部署
 
 **步骤**:
 
@@ -695,7 +635,7 @@ export const config = {
    - 测试注册、发帖等核心功能
    - 检查日志和错误
 
-### 11.2 更新部署
+### 10.2 更新部署
 
 **日常更新**:
 ```bash
@@ -710,7 +650,7 @@ git push origin main
 vercel --prod
 ```
 
-### 11.3 回滚
+### 10.3 回滚
 
 **回滚到上一个版本**:
 ```bash
@@ -722,9 +662,9 @@ vercel rollback
 vercel rollback <deployment-url>
 ```
 
-## 12. 备份和灾难恢复
+## 11. 备份和灾难恢复
 
-### 12.1 备份策略
+### 11.1 备份策略
 
 **数据库备份**:
 - Neon 自动备份（7 天保留）
@@ -735,7 +675,7 @@ vercel rollback <deployment-url>
 - Vercel Blob 自动复制（多区域）
 - 额外同步到 S3 Glacier（长期存储）
 
-### 12.2 灾难恢复
+### 11.2 灾难恢复
 
 **恢复流程**:
 
@@ -759,9 +699,9 @@ vercel rollback <deployment-url>
    - 预加载热门帖子
    - 预加载社区信息
 
-## 13. 成本估算
+## 12. 成本估算
 
-### 13.1 Vercel 定价
+### 12.1 Vercel 定价
 
 **Hobby 计划**（免费）:
 - 100GB 带宽/月
@@ -775,7 +715,7 @@ vercel rollback <deployment-url>
 - 团队协作（无限）
 - 零配置预览
 
-### 13.2 Neon 定价
+### 12.2 Neon 定价
 
 **Free 计划**（免费）:
 - 0.5GB 存储
@@ -788,35 +728,36 @@ vercel rollback <deployment-url>
 - 时间点恢复
 - pgvector 支持
 
-### 13.3 Upstash 定价
+### 12.3 其他服务定价
 
-**Free 计划**（免费）:
-- 10K 命令/天
-- 256MB 存储
+**Vercel Blob 存储**:
+- 免费额度：500GB
+- 超出后：$0.15/GB
 
-**Pro 计划**（$10/月）:
-- 30K 命令/天
-- 10GB 存储
+**OpenAI API**:
+- 按使用量计费
+- Embeddings: ~$0.00002/1K tokens
+- 估算：~$20-50/月（取决于使用量）
 
-### 13.4 总成本估算
+### 12.4 总成本估算
 
 **初期（MVP）**:
 - Vercel: 免费（Hobby）
 - Neon: 免费（Free）
-- Upstash: 免费（Free）
-- **总计**: $0/月
+- Blob 存储: 免费额度
+- OpenAI API: ~$20-50/月（按使用量）
+- **总计**: ~$20-50/月
 
 **生产环境**:
 - Vercel Pro: $20/月
 - Neon Pro: $19/月
-- Upstash Pro: $10/月
 - Blob 存储: ~$5/月
 - OpenAI API: ~$20-50/月
-- **总计**: ~$74-104/月
+- **总计**: ~$64-94/月
 
-## 14. 监控清单
+## 13. 监控清单
 
-### 14.1 关键指标
+### 13.1 关键指标
 
 **应用指标**:
 - API 响应时间（p50, p95, p99）
@@ -830,7 +771,7 @@ vercel rollback <deployment-url>
 - 每日评论数
 - API 调用量
 
-### 14.2 告警配置
+### 13.2 告警配置
 
 **告警规则**:
 - 错误率 > 5% → 立即通知
@@ -838,56 +779,55 @@ vercel rollback <deployment-url>
 - 可用性 < 99.9% → 立即通知
 - 速率限制触发频繁 → 调查
 
-## 15. 扩展性规划
+## 14. 扩展性规划
 
-### 15.1 水平扩展
+### 14.1 水平扩展
 
 **Vercel 自动扩展**:
 - 无服务器函数自动扩展
 - 边缘网络全球部署
 - 无需手动配置
 
-### 15.2 数据库扩展
+### 14.2 数据库扩展
 
 **读写分离**（未来）:
 - Neon 支持只读副本
 - 读操作分流到副本
 - 写操作使用主库
 
-### 15.3 缓存扩展
+### 14.3 未来扩展方向
 
-**Redis 集群**（未来）:
-- Upstash 支持集群模式
-- 数据分片
-- 高可用性
+**缓存层**（未来优化）:
+- 可添加 Redis 缓存层
+- 使用 Upstash 或 Redis Cloud
+- 实现分布式速率限制
+- 热点数据缓存
 
-## 16. 部署检查清单
+## 15. 部署检查清单
 
-### 16.1 部署前检查
+### 15.1 部署前检查
 
 - [ ] 所有环境变量已配置
 - [ ] 数据库迁移已运行
-- [ ] Redis 连接正常
 - [ ] SSL 证书有效
 - [ ] 域名 DNS 正确配置
 - [ ] 监控和日志已启用
 - [ ] 错误追踪已配置
 - [ ] 备份策略已实施
 
-### 16.2 部署后验证
+### 15.2 部署后验证
 
 - [ ] 首页可访问
 - [ ] 注册功能正常
 - [ ] API 端点响应正常
 - [ ] 数据库连接正常
-- [ ] 缓存读写正常
 - [ ] 图片上传正常
 - [ ] 速率限制生效
 - [ ] 日志正常输出
 
-## 17. 故障排查
+## 16. 故障排查
 
-### 17.1 常见问题
+### 16.1 常见问题
 
 **部署失败**:
 - 检查构建日志
@@ -904,7 +844,7 @@ vercel rollback <deployment-url>
 - 验证 API Key
 - 检查速率限制
 
-### 17.2 调试工具
+### 16.2 调试工具
 
 **Vercel CLI**:
 ```bash
@@ -927,15 +867,15 @@ psql $DATABASE_URL
 SELECT COUNT(*) FROM posts;
 ```
 
-## 18. 维护计划
+## 17. 维护计划
 
-### 18.1 日常维护
+### 17.1 日常维护
 
 - **每日**: 检查错误日志和告警
 - **每周**: 检查性能指标和优化机会
 - **每月**: 数据库备份验证、安全审计
 
-### 18.2 更新策略
+### 17.2 更新策略
 
 - **依赖更新**: 每月检查并更新依赖
 - **安全补丁**: 立即应用安全更新
