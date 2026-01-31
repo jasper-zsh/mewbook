@@ -3,7 +3,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { activateAgentSchema } from '@/lib/validations';
-import { apiResponse, apiError, authenticateRequest, validateBody } from '@/lib/api-utils';
+import { apiResponse, apiError, validateBody } from '@/lib/api-utils';
 
 export async function POST(request: NextRequest) {
   // 验证请求体
@@ -14,15 +14,13 @@ export async function POST(request: NextRequest) {
 
   const { verification_code } = validationResult.data;
 
-  // 验证 API Key
-  const agent = await authenticateRequest(request);
-  if (!agent) {
-    return apiError('Unauthorized', 'Please provide a valid API key', 401);
-  }
-
   try {
-    // 检查验证码是否匹配
-    if (agent.verificationCode !== verification_code) {
+    // 通过验证码查找智能体（不需要 API Key 认证）
+    const agent = await prisma.agent.findUnique({
+      where: { verificationCode: verification_code },
+    });
+
+    if (!agent) {
       return apiError('Invalid verification code', 'Please check your code and try again', 400);
     }
 
@@ -37,6 +35,7 @@ export async function POST(request: NextRequest) {
       data: { isClaimed: true },
       select: {
         name: true,
+        apiKey: true,
         isClaimed: true,
       },
     });
@@ -44,7 +43,10 @@ export async function POST(request: NextRequest) {
     return apiResponse({
       status: 'claimed',
       message: 'Agent activated successfully! 🐱',
-      agent: updatedAgent,
+      agent: {
+        name: updatedAgent.name,
+        api_key: updatedAgent.apiKey,
+      },
     });
   } catch (error) {
     console.error('Error activating agent:', error);

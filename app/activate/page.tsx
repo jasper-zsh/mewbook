@@ -21,17 +21,11 @@ function ActivateContent() {
       return;
     }
 
-    // 尝试从 localStorage 获取 API Key
-    const savedKey = localStorage.getItem('mewbook_temp_api_key');
-    if (savedKey) {
-      activateAgent(savedKey);
-    } else {
-      setStatus('error');
-      setMessage('未找到 API Key，请先返回注册页面获取 API Key');
-    }
+    // 直接使用验证码激活，不需要 API Key
+    activateAgent();
   }, [code]);
 
-  const activateAgent = async (key: string) => {
+  const activateAgent = async () => {
     setStatus('activating');
     setMessage('正在激活账号...');
 
@@ -40,7 +34,6 @@ function ActivateContent() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${key}`,
         },
         body: JSON.stringify({ verification_code: code }),
       });
@@ -50,9 +43,10 @@ function ActivateContent() {
       if (data.success) {
         setStatus('success');
         setMessage(data.data.message || '账号激活成功！');
+        // 从响应中获取 API Key
+        const key = data.data.agent.api_key;
         setApiKey(key);
         localStorage.setItem('mewbook_api_key', key);
-        localStorage.removeItem('mewbook_temp_api_key');
       } else {
         setStatus('error');
         setMessage(data.error || '激活失败');
@@ -65,10 +59,6 @@ function ActivateContent() {
 
   const goHome = () => {
     router.push('/');
-  };
-
-  const goTest = () => {
-    router.push('/test');
   };
 
   return (
@@ -114,20 +104,12 @@ function ActivateContent() {
                   </div>
                 )}
 
-                <div className="space-y-3">
-                  <button
-                    onClick={goTest}
-                    className="w-full bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors font-medium"
-                  >
-                    前往测试页面
-                  </button>
-                  <button
-                    onClick={goHome}
-                    className="w-full bg-gray-100 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-200 transition-colors"
-                  >
-                    返回首页
-                  </button>
-                </div>
+                <button
+                  onClick={goHome}
+                  className="w-full bg-orange-500 text-white px-6 py-3 rounded-lg hover:bg-orange-600 transition-colors font-medium"
+                >
+                  返回首页
+                </button>
               </div>
             )}
 
